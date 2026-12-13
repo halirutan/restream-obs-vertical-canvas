@@ -1,6 +1,26 @@
-# Vertical Canvas for OBS Studio
+# Restream Vertical for OBS Studio
 
-Plugin for [OBS Studio](https://github.com/obsproject/obs-studio) to add vertical canvas by [Restream](http://restream.io/)
+Plugin for [OBS Studio](https://github.com/obsproject/obs-studio) to add a vertical canvas by [Restream](https://restream.io/).
+Based on [Aitum Vertical](https://github.com/Aitum/obs-vertical-canvas) by Aitum, Exeldro and contributors.
+
+## Upgrading and copying scenes
+
+Restream Vertical now installs as `restream-vertical`, with its own settings,
+docks and hotkeys. You can keep the original upstream plugin installed.
+If you installed an **older Restream build** under the name `vertical-canvas`,
+back up your configuration and remove that build before starting OBS with the
+new one. The old name alone does not identify which plugin you have.
+
+Existing **Restream Vertical** canvases are reused. Other canvases and their
+scenes are left in place. To copy a layout, right-click the **Restream Vertical
+Scenes** list, choose **Copy scene from another canvas**, select a scene and
+enter a name. As with OBS's Duplicate command, the copy has its own layout but
+references the same inputs. Changes to input properties affect both scenes.
+
+Reconfigure settings, linked scenes and shortcuts in the new docks. For
+automation, use WebSocket vendor `restream-vertical`, procedure prefix
+`restream_vertical_` and hotkey prefix `RestreamVerticalDock` (for example
+`RestreamVerticalDockSaveBacktrack`). The plugin does not register old aliases.
 
 # Support
 
@@ -18,7 +38,7 @@ configure [Flathub](https://flathub.org/setup) first.
 flatpak install flathub com.obsproject.Studio  # if not already installed
 flatpak install flathub "$(flatpak info --show-sdk com.obsproject.Studio)"
 ./build-aux/build-flatpak
-archive="$PWD/build/flatpak/vertical-canvas-flatpak-$(flatpak --default-arch).tar.gz"
+archive="$PWD/build/flatpak/restream-vertical-flatpak-$(flatpak --default-arch).tar.gz"
 ```
 
 The **Build Linux plugin for OBS Flatpak** workflow also builds this archive
@@ -28,8 +48,7 @@ branches; the in-plugin installer only supports Windows and macOS.
 
 ### Try it with a separate configuration
 
-Restream and Aitum Vertical have the same `vertical-canvas` module name.
-Use the test launcher before switching. It starts the installed OBS Flatpak
+Use a fresh directory for the test launcher. It starts the installed OBS Flatpak
 with its bundled plugins, skips Flatpak plugin extensions, and stores settings,
 scenes and user plugins in the specified directory.
 
@@ -46,38 +65,27 @@ Broadcasting, select **Restream Vertical** as the additional canvas; OBS handles
 both orientations. For separate outputs, turn off Enhanced Broadcasting and
 enable vertical autostart in the dock before starting the main Restream stream.
 
-### Switch your regular OBS installation
+### Install in your regular OBS Flatpak
 
-**Back up first.** Restream renames an existing Aitum Vertical canvas. If both
-canvas names already exist, it removes the Aitum canvas and its scenes. Check
-each collection and resolve that conflict on a copy before switching. Do not
-load both plugins together.
+Close OBS and back up `config/obs-studio` and `data/obs-studio` under
+`~/.var/app/com.obsproject.Studio/`. Then install the archive:
 
-1. Close OBS. Back up both `config/obs-studio` and `data/obs-studio` under
-   `~/.var/app/com.obsproject.Studio/`, including profiles and plugin settings.
-2. Remove the Aitum Vertical extension with
-   `flatpak uninstall com.obsproject.Studio.Plugin.VerticalCanvas` if installed.
-   Move any manually installed `vertical-canvas` directories out of both
-   `config/obs-studio/plugins` and `data/obs-studio/plugins`.
-3. Install the archive and start OBS normally:
+```sh
+plugins="$HOME/.var/app/com.obsproject.Studio/data/obs-studio/plugins"
+mkdir -p "$plugins"
+tar -xzf "$archive" -C "$plugins"
+flatpak run com.obsproject.Studio
+```
 
-   ```sh
-   plugins="$HOME/.var/app/com.obsproject.Studio/data/obs-studio/plugins"
-   mkdir -p "$plugins"
-   tar -xzf "$archive" -C "$plugins"
-   flatpak run com.obsproject.Studio
-   ```
-
-To roll back, close OBS, move the newly installed `vertical-canvas` directory
-out of the plugin path, restore both backed-up directories, and reinstall
-`com.obsproject.Studio.Plugin.VerticalCanvas` from Flathub if previously used.
+To uninstall, close OBS and move only `restream-vertical` out of the plugins
+directory. Plugin settings are kept in `config/obs-studio/plugin_config/restream-vertical`.
 
 ## Other builds
 
 - In-tree build
     - Build OBS Studio: https://obsproject.com/wiki/Install-Instructions
-    - Check out this repository to UI/frontend-plugins/vertical-canvas
-    - Add `add_subdirectory(vertical-canvas)` to UI/frontend-plugins/CMakeLists.txt
+    - Check out this repository to UI/frontend-plugins/restream-vertical
+    - Add `add_subdirectory(restream-vertical)` to UI/frontend-plugins/CMakeLists.txt
     - Rebuild OBS Studio
 - Stand-alone build
     - Verify that you have development files for OBS
