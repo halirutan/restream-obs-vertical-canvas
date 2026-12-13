@@ -167,9 +167,14 @@ jobs:
       - name: Check universal plugin and installer
         run: |
           plugin="${{ steps.setup.outputs.pluginName }}"
-          bundle="release/${{ needs.check-event.outputs.config }}/${plugin}.plugin"
+          version="${{ steps.setup.outputs.pluginVersion }}"
+          pkgutil --expand-full "release/${plugin}-${version}-macos-universal.pkg" "$RUNNER_TEMP/installer"
+          component="$RUNNER_TEMP/installer/${plugin}.pkg"
+          bundle="${component}/Payload/Library/Application Support/obs-studio/plugins/${plugin}.plugin"
           lipo "${bundle}/Contents/MacOS/${plugin}" -verify_arch arm64 x86_64
-          test -s "release/${plugin}-${{ steps.setup.outputs.pluginVersion }}-macos-universal.pkg"
+          identifier="$(jq -r '.platformConfig.macos.bundleId' buildspec.json)"
+          test "$(xmllint --xpath 'string(/pkg-info/@identifier)' "$component/PackageInfo")" = "$identifier"
+          test "$(xmllint --xpath 'string(/pkg-info/@version)' "$component/PackageInfo")" = "$version"
 
       - name: Upload Artifacts 📡
         uses: actions/upload-artifact@v4
