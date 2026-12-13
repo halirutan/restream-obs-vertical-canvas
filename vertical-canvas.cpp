@@ -784,18 +784,9 @@ void obs_module_post_load(void)
 		blog(LOG_WARNING, "[Vertical Plugin] no canvas found in configuration");
 	}
 	const auto count = obs_data_array_count(canvas);
-	if (!count) {
-		const auto canvasDock = new CanvasDock(nullptr, main_window);
-		const QString title = QString::fromUtf8("Restream Vertical");
-		const auto name = "VerticalCanvasDock";
-		obs_frontend_add_dock_by_id(name, title.toUtf8().constData(), canvasDock);
-		canvas_docks.push_back(canvasDock);
-		obs_data_array_release(canvas);
-		blog(LOG_INFO, "[Vertical Plugin] New Canvas created");
-		return;
-	}
-	for (size_t i = 0; i < count; i++) {
-		const auto item = obs_data_array_item(canvas, i);
+	// Create one default dock on first run, then register the same requests as on subsequent runs.
+	for (size_t i = 0; i < (count ? count : 1); i++) {
+		const auto item = count ? obs_data_array_item(canvas, i) : nullptr;
 		const auto canvasDock = new CanvasDock(item, main_window);
 		const QString title = QString::fromUtf8("Restream Vertical");
 		const auto name = "VerticalCanvasDock";
@@ -804,6 +795,9 @@ void obs_module_post_load(void)
 		canvas_docks.push_back(canvasDock);
 	}
 	obs_data_array_release(canvas);
+	if (!count) {
+		blog(LOG_INFO, "[Vertical Plugin] New Canvas created");
+	}
 
 	if (!vendor) {
 		vendor = obs_websocket_register_vendor("aitum-vertical-canvas");
@@ -860,6 +854,9 @@ void obs_module_unload(void)
 		obs_websocket_vendor_unregister_request(vendor, "stop_virtual_camera");
 		obs_websocket_vendor_unregister_request(vendor, "update_stream_key");
 		obs_websocket_vendor_unregister_request(vendor, "update_stream_server");
+		obs_websocket_vendor_unregister_request(vendor, "add_chapter");
+		obs_websocket_vendor_unregister_request(vendor, "pause_recording");
+		obs_websocket_vendor_unregister_request(vendor, "unpause_recording");
 	}
 	obs_frontend_remove_event_callback(frontend_event, nullptr);
 	if (version_update_info) {
@@ -9116,7 +9113,7 @@ void CanvasDock::OpenSourceProjector()
 
 void CanvasDock::updateStreamKey(const QString &newStreamKey, int index)
 {
-	if ((int)streamOutputs.size() < index) {
+	if (index < 0 || static_cast<size_t>(index) >= streamOutputs.size()) {
 		return;
 	}
 	streamOutputs[index].stream_key = newStreamKey.toStdString();
@@ -9124,7 +9121,7 @@ void CanvasDock::updateStreamKey(const QString &newStreamKey, int index)
 
 void CanvasDock::updateStreamServer(const QString &newStreamServer, int index)
 {
-	if ((int)streamOutputs.size() < index) {
+	if (index < 0 || static_cast<size_t>(index) >= streamOutputs.size()) {
 		return;
 	}
 	streamOutputs[index].stream_server = newStreamServer.toStdString();
