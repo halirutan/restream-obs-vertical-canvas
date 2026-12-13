@@ -730,10 +730,6 @@ bool obs_module_load(void)
 		     PROJECT_VERSION, obs_get_version_string());
 		return false;
 	}
-	if (obs_get_module("aitum-stream-suite")) {
-		blog(LOG_ERROR, "[Vertical Plugin] Aitum Stream Suite detected, please uninstall it to use Restream Vertical.");
-		return false;
-	}
 	blog(LOG_INFO, "[Vertical Plugin] loaded version %s", PROJECT_VERSION);
 	obs_frontend_add_event_callback(frontend_event, nullptr);
 
@@ -741,21 +737,21 @@ bool obs_module_load(void)
 	obs_register_source(&multi_canvas_source);
 
 	auto ph = obs_get_proc_handler();
-	proc_handler_add(ph, "void aitum_vertical_get_video(in int width, in int height, out ptr video)", get_video, nullptr);
-	proc_handler_add(ph, "void aitum_vertical_get_stream_settings(in int width, in int height, out ptr outputs)",
+	proc_handler_add(ph, "void restream_vertical_get_video(in int width, in int height, out ptr video)", get_video, nullptr);
+	proc_handler_add(ph, "void restream_vertical_get_stream_settings(in int width, in int height, out ptr outputs)",
 			 get_stream_settings, nullptr);
-	proc_handler_add(ph, "void aitum_vertical_set_stream_settings(in int width, in int height, in ptr outputs)",
+	proc_handler_add(ph, "void restream_vertical_set_stream_settings(in int width, in int height, in ptr outputs)",
 			 set_stream_settings, nullptr);
-	proc_handler_add(ph, "void aitum_vertical_get_stream_output(in int width, in int height, in string name, out ptr output)",
+	proc_handler_add(ph, "void restream_vertical_get_stream_output(in int width, in int height, in string name, out ptr output)",
 			 get_stream_output, nullptr);
-	proc_handler_add(ph, "void aitum_vertical_start_stream_output(in int width, in int height, in string name)",
+	proc_handler_add(ph, "void restream_vertical_start_stream_output(in int width, in int height, in string name)",
 			 start_stream_output, nullptr);
-	proc_handler_add(ph, "void aitum_vertical_stop_stream_output(in int width, in int height, in string name)",
+	proc_handler_add(ph, "void restream_vertical_stop_stream_output(in int width, in int height, in string name)",
 			 stop_stream_output, nullptr);
-	proc_handler_add(ph, "void aitum_vertical_add_chapter(in int width, in int height, in string chapter_name)", add_chapter,
+	proc_handler_add(ph, "void restream_vertical_add_chapter(in int width, in int height, in string chapter_name)", add_chapter,
 			 nullptr);
-	proc_handler_add(ph, "void aitum_vertical_get_scene(in int width, in int height, out string scene)", get_scene, nullptr);
-	proc_handler_add(ph, "void aitum_vertical_switch_scene(in int width, in int height, in string scene)", switch_scene,
+	proc_handler_add(ph, "void restream_vertical_get_scene(in int width, in int height, out string scene)", get_scene, nullptr);
+	proc_handler_add(ph, "void restream_vertical_switch_scene(in int width, in int height, in string scene)", switch_scene,
 			 nullptr);
 
 	return true;
@@ -785,8 +781,8 @@ void obs_module_post_load(void)
 	for (size_t i = 0; i < (count ? count : 1); i++) {
 		const auto item = count ? obs_data_array_item(canvas, i) : nullptr;
 		const auto canvasDock = new CanvasDock(item, main_window);
-		const QString title = QString::fromUtf8("Restream Vertical");
-		const auto name = "VerticalCanvasDock";
+		const QString title = QString::fromUtf8(obs_module_text("VerticalCanvas"));
+		const auto name = "RestreamVerticalDock";
 		obs_frontend_add_dock_by_id(name, title.toUtf8().constData(), canvasDock);
 		obs_data_release(item);
 		canvas_docks.push_back(canvasDock);
@@ -797,7 +793,7 @@ void obs_module_post_load(void)
 	}
 
 	if (!vendor) {
-		vendor = obs_websocket_register_vendor("aitum-vertical-canvas");
+		vendor = obs_websocket_register_vendor("restream-vertical");
 	}
 	if (!vendor) {
 		return;
@@ -919,7 +915,7 @@ void CanvasDock::AddScene(QString duplicate, bool ask_name)
 			ssn += " ";
 			ssn += obs_frontend_get_locale_string("Basic.Hotkeys.SelectScene");
 			obs_hotkey_register_source(
-				new_scene, "OBSBasic.SelectScene", ssn.c_str(),
+				new_scene, "RestreamVertical.SelectScene", ssn.c_str(),
 				[](void *data, obs_hotkey_id, obs_hotkey_t *key, bool pressed) {
 					if (!pressed) {
 						return;
@@ -1148,7 +1144,7 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 		ss.stream_server = obs_data_get_string(settings, "stream_server");
 		ss.stream_key = obs_data_get_string(settings, "stream_key");
 		bool whip = strstr(ss.stream_server.c_str(), "whip") != nullptr;
-		ss.service = obs_service_create(whip ? "whip_custom" : "rtmp_custom", "vertical_canvas_stream_service_0", nullptr,
+		ss.service = obs_service_create(whip ? "whip_custom" : "rtmp_custom", "restream_vertical_stream_service_0", nullptr,
 						nullptr);
 		streamOutputs.push_back(ss);
 	}
@@ -1240,7 +1236,7 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	setContentsMargins(0, 0, 0, 0);
 	setLayout(mainLayout);
 
-	const QString title = QString::fromUtf8(obs_module_text("Vertical"));
+	const QString title = QString::fromUtf8(obs_module_text("VerticalCanvas"));
 
 	const QString replayName = title + " " + QString::fromUtf8(obs_module_text("Backtrack"));
 	auto hotkeyData = obs_data_get_obj(settings, "backtrack_hotkeys");
@@ -1255,15 +1251,15 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	scenesDock = new CanvasScenesDock(this, parent);
 	scenesDock->SetGridMode(obs_data_get_bool(settings, "grid_mode"));
 
-	const auto scenesName = "VerticalCanvasDockScenes";
+	const auto scenesName = "RestreamVerticalDockScenes";
 	const auto scenesTitle = title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.Scenes"));
 	obs_frontend_add_dock_by_id(scenesName, scenesTitle.toUtf8().constData(), scenesDock);
 	sourcesDock = new CanvasSourcesDock(this, parent);
-	const auto sourcesName = "VerticalCanvasDockSources";
+	const auto sourcesName = "RestreamVerticalDockSources";
 	const auto sourcesTitle = title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.Sources"));
 	obs_frontend_add_dock_by_id(sourcesName, sourcesTitle.toUtf8().constData(), sourcesDock);
 	transitionsDock = new CanvasTransitionsDock(this, parent);
-	const auto transitionsName = "VerticalCanvasDockTransitions";
+	const auto transitionsName = "RestreamVerticalDockTransitions";
 	const auto transitionsTitle = title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.SceneTransitions"));
 	obs_frontend_add_dock_by_id(transitionsName, transitionsTitle.toUtf8().constData(), transitionsDock);
 	preview->setObjectName(QStringLiteral("preview"));
@@ -1437,9 +1433,9 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	});
 
 	backtrack_hotkey = obs_hotkey_pair_register_frontend(
-		"VerticalCanvasDockStartBacktrack",
+		"RestreamVerticalDockStartBacktrack",
 		(title + " " + QString::fromUtf8(obs_module_text("BacktrackOn"))).toUtf8().constData(),
-		"VerticalCanvasDockStopBacktrack",
+		"RestreamVerticalDockStopBacktrack",
 		(title + " " + QString::fromUtf8(obs_module_text("BacktrackOff"))).toUtf8().constData(),
 		[](void *param, obs_hotkey_pair_id, obs_hotkey_t *, bool pressed) {
 			auto cd = (CanvasDock *)param;
@@ -1632,39 +1628,6 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	});
 	buttonRow->addWidget(logoButton);
 
-	// auto aitumButtonGroupLayout = new QHBoxLayout();
-	// aitumButtonGroupLayout->setContentsMargins(0, 0, 0, 0);
-	// aitumButtonGroupLayout->setSpacing(0);
-
-	// auto contributeButton = new QPushButton;
-	// contributeButton->setMinimumHeight(30);
-	// QPixmap pixmap(32, 32);
-	// pixmap.fill(Qt::transparent);
-
-	// QPainter painter(&pixmap);
-	// QFont font = painter.font();
-	// font.setPixelSize(32);
-	// painter.setFont(font);
-	// painter.drawText(pixmap.rect(), Qt::AlignCenter, "❤️");
-	// contributeButton->setIcon(QIcon(pixmap));
-	// contributeButton->setToolTip(QString::fromUtf8(obs_module_text("VerticalDonate")));
-	// contributeButton->setStyleSheet(
-	// 	QString::fromUtf8("QPushButton{ border-top-right-radius: 0; border-bottom-right-radius: 0;}"));
-	// QPushButton::connect(contributeButton, &QPushButton::clicked,
-	// 		     [] { QDesktopServices::openUrl(QUrl("https://aitum.tv/contribute")); });
-
-	// aitumButtonGroupLayout->addWidget(contributeButton);
-
-	// auto aitumButton = new QPushButton;
-	// aitumButton->setMinimumHeight(30);
-	// aitumButton->setIcon(QIcon(":/verticalcanvas/media/aitum.png"));
-	// aitumButton->setToolTip(QString::fromUtf8("https://aitum.tv"));
-	// aitumButton->setStyleSheet(QString::fromUtf8("QPushButton{border-top-left-radius: 0; border-bottom-left-radius: 0;}"));
-	// connect(aitumButton, &QPushButton::clicked, [] { QDesktopServices::openUrl(QUrl("https://aitum.tv")); });
-	// aitumButtonGroupLayout->addWidget(aitumButton);
-
-	// buttonRow->addLayout(aitumButtonGroupLayout);
-
 	setStyleSheet(QString::fromUtf8("QPushButton{padding-left: 4px; padding-right: 4px;}"));
 
 	mainLayout->addLayout(buttonRow);
@@ -1691,9 +1654,9 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	signal_handler_connect(sh, "source_save", source_save, this);
 
 	virtual_cam_hotkey = obs_hotkey_pair_register_frontend(
-		"VerticalCanvasDockStartVirtualCam",
+		"RestreamVerticalDockStartVirtualCam",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.StartVirtualCam"))).toUtf8().constData(),
-		"VerticalCanvasDockStopVirtualCam",
+		"RestreamVerticalDockStopVirtualCam",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.StopVirtualCam"))).toUtf8().constData(),
 		start_virtual_cam_hotkey, stop_virtual_cam_hotkey, this, this);
 
@@ -1704,9 +1667,9 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	obs_data_array_release(stop_hotkey);
 
 	record_hotkey = obs_hotkey_pair_register_frontend(
-		"VerticalCanvasDockStartRecording",
+		"RestreamVerticalDockStartRecording",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.StartRecording"))).toUtf8().constData(),
-		"VerticalCanvasDockStopRecording",
+		"RestreamVerticalDockStopRecording",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.StopRecording"))).toUtf8().constData(),
 		start_recording_hotkey, stop_recording_hotkey, this, this);
 
@@ -1717,9 +1680,9 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	obs_data_array_release(stop_hotkey);
 
 	pause_hotkey = obs_hotkey_pair_register_frontend(
-		"VerticalCanvasDockPause",
+		"RestreamVerticalDockPause",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.PauseRecording"))).toUtf8().constData(),
-		"VerticalCanvasDockUnpause",
+		"RestreamVerticalDockUnpause",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.UnpauseRecording")))
 			.toUtf8()
 			.constData(),
@@ -1732,11 +1695,11 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	obs_data_array_release(stop_hotkey);
 
 	preview_hotkey = obs_hotkey_pair_register_frontend(
-		"VerticalCanvasDockShowPreview",
+		"RestreamVerticalDockShowPreview",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.PreviewConextMenu.Enable")))
 			.toUtf8()
 			.constData(),
-		"VerticalCanvasDockHidePreview",
+		"RestreamVerticalDockHidePreview",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.Preview.Disable"))).toUtf8().constData(),
 		show_preview_hotkey, hide_preview_hotkey, this, this);
 
@@ -1747,7 +1710,7 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	obs_data_array_release(stop_hotkey);
 
 	chapter_hotkey = obs_hotkey_register_frontend(
-		"VerticalCanvasDockChapter",
+		"RestreamVerticalDockChapter",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.AddChapterMarker")))
 			.toUtf8()
 			.constData(),
@@ -1758,7 +1721,7 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	obs_data_array_release(start_hotkey);
 
 	split_hotkey = obs_hotkey_register_frontend(
-		"VerticalCanvasDockSplit",
+		"RestreamVerticalDockSplit",
 		(title + " " + QString::fromUtf8(obs_frontend_get_locale_string("Basic.Main.SplitFile"))).toUtf8().constData(),
 		recording_split_hotkey, this);
 
@@ -1767,7 +1730,7 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	obs_data_array_release(start_hotkey);
 
 	save_backtrack_hotkey = obs_hotkey_register_frontend(
-		"VerticalCanvasDockSaveBacktrack",
+		"RestreamVerticalDockSaveBacktrack",
 		(title + " " + QString::fromUtf8(obs_module_text("BacktrackSave"))).toUtf8().constData(),
 		[](void *param, obs_hotkey_id id, obs_hotkey_t *hotkey, bool pressed) {
 			UNUSED_PARAMETER(id);
@@ -1790,7 +1753,7 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	hide();
 
 	transitionAudioWrapper =
-		obs_source_create_private("vertical_audio_wrapper_source", "vertical_audio_wrapper_source", nullptr);
+		obs_source_create_private(audio_wrapper_source.id, audio_wrapper_source.id, nullptr);
 	obs_source_set_muted(transitionAudioWrapper, true);
 	auto aw = (struct audio_wrapper_info *)obs_obj_get_data(transitionAudioWrapper);
 	if (aw) {
@@ -2454,7 +2417,7 @@ static obs_source_t *CreateLabel(float pixelRatio, int i)
 
 	struct dstr name;
 	dstr_init(&name);
-	dstr_printf(&name, "Aitum Vertical Preview spacing label %d", i);
+	dstr_printf(&name, "Restream Vertical Preview spacing label %d", i);
 	OBSSource txtSource = obs_source_create_private(text_source_id, name.array, settings);
 	dstr_free(&name);
 	return txtSource;
@@ -5493,19 +5456,19 @@ void CanvasDock::StartVirtualCam()
 			multiCanvas = nullptr;
 		}
 		if (!multiCanvas) {
-			multiCanvas = obs_get_canvas_by_name("multiCanvas");
+			multiCanvas = obs_get_canvas_by_name("Restream Vertical Multi Canvas");
 			if (multiCanvas && obs_canvas_removed(multiCanvas)) {
 				obs_canvas_release(multiCanvas);
 				multiCanvas = nullptr;
 			}
 			if (!multiCanvas) {
-				multiCanvas = obs_canvas_create("multiCanvas", nullptr, DEVICE);
+				multiCanvas = obs_canvas_create("Restream Vertical Multi Canvas", nullptr, DEVICE);
 			}
 		}
 		started_canvas = multiCanvas;
 		if (!multiCanvasSource) {
 			multiCanvasSource =
-				obs_source_create_private("vertical_multi_canvas_source", "vertical_multi_canvas_source", nullptr);
+				obs_source_create_private(multi_canvas_source.id, multi_canvas_source.id, nullptr);
 			void *view_data = obs_obj_get_data(multiCanvasSource);
 			multi_canvas_source_add_canvas(view_data, canvas, canvas_width, canvas_height);
 		}
@@ -5748,7 +5711,7 @@ void CanvasDock::StartRecord()
 		const char *output_id = use_native ? "mp4_output" : "ffmpeg_muxer";
 		if (!recordOutput || strcmp(obs_output_get_id(recordOutput), output_id) != 0) {
 			obs_output_release(recordOutput);
-			recordOutput = obs_output_create(output_id, "vertical_canvas_record", nullptr, nullptr);
+			recordOutput = obs_output_create(output_id, "restream_vertical_record", nullptr, nullptr);
 		}
 	} else {
 		obs_output_t *output = obs_frontend_get_recording_output();
@@ -5762,7 +5725,7 @@ void CanvasDock::StartRecord()
 		}
 		if (!recordOutput || strcmp(obs_output_get_id(recordOutput), obs_output_get_id(output)) != 0) {
 			obs_output_release(recordOutput);
-			recordOutput = obs_output_create(obs_output_get_id(output), "vertical_canvas_record", nullptr, nullptr);
+			recordOutput = obs_output_create(obs_output_get_id(output), "restream_vertical_record", nullptr, nullptr);
 		}
 
 		obs_data_t *settings = obs_output_get_settings(output);
@@ -5918,7 +5881,7 @@ void CanvasDock::SetRecordAudioEncoders(obs_output_t *output)
 				aet = nullptr;
 			}
 			if (!aet) {
-				std::string name = "vertical";
+				std::string name = "restream_vertical_audio_";
 				name += std::to_string(idx);
 				aet = obs_audio_encoder_create("ffmpeg_aac", name.c_str(), nullptr, i, nullptr);
 				obs_encoder_set_audio(aet, obs_get_audio());
@@ -5989,7 +5952,7 @@ void CanvasDock::SetRecordAudioEncoders(obs_output_t *output)
 				}
 				if (!aet) {
 					std::string name = obs_encoder_get_name(aef);
-					name += "_vertical";
+					name += "_restream_vertical";
 					aet = obs_audio_encoder_create(obs_encoder_get_id(aef), name.c_str(), nullptr, i, nullptr);
 					obs_encoder_set_audio(aet, obs_get_audio());
 				}
@@ -6417,7 +6380,7 @@ OBSEncoderAutoRelease CanvasDock::GetStreamVideoEncoder()
 		}
 	}
 	if (!video_encoder) {
-		video_encoder = obs_video_encoder_create(enc_id, "vertical_canvas_video_encoder", nullptr, nullptr);
+		video_encoder = obs_video_encoder_create(enc_id, "restream_vertical_video_encoder", nullptr, nullptr);
 	}
 
 	obs_encoder_update(video_encoder, video_settings);
@@ -6480,7 +6443,7 @@ OBSEncoderAutoRelease CanvasDock::GetRecordVideoEncoder()
 		}
 	}
 	if (!video_encoder) {
-		video_encoder = obs_video_encoder_create(enc_id, "vertical_canvas_record_video_encoder", nullptr, nullptr);
+		video_encoder = obs_video_encoder_create(enc_id, "restream_vertical_record_video_encoder", nullptr, nullptr);
 	}
 
 	obs_encoder_update(video_encoder, settings);
@@ -6736,7 +6699,7 @@ void CanvasDock::StartStreamOutput(std::vector<StreamServer>::iterator it) {
 	}
 	CreateStreamOutput(it);
 	const bool started_video = StartVideo();
-	if (it->settings && obs_data_get_bool(it->settings, "advanced") && obs_get_module("aitum-multistream")) {
+	if (it->settings && obs_data_get_bool(it->settings, "advanced")) {
 		blog(LOG_INFO, "[Vertical Plugin] Start output '%s' with multistream advanced settings", it->name.c_str());
 		auto venc_name = obs_data_get_string(it->settings, "video_encoder");
 		if (!venc_name || venc_name[0] == '\0') {
@@ -6750,7 +6713,7 @@ void CanvasDock::StartStreamOutput(std::vector<StreamServer>::iterator it) {
 				obs_data_apply(s, ves);
 				obs_data_release(ves);
 			}
-			std::string video_encoder_name = "vertical_canvas_video_encoder_";
+			std::string video_encoder_name = "restream_vertical_video_encoder_";
 			video_encoder_name += it->name;
 			OBSEncoderAutoRelease venc = obs_video_encoder_create(venc_name, video_encoder_name.c_str(), s, nullptr);
 			obs_data_release(s);
@@ -6804,7 +6767,7 @@ void CanvasDock::StartStreamOutput(std::vector<StreamServer>::iterator it) {
 				obs_data_apply(s, aes);
 				obs_data_release(aes);
 			}
-			std::string audio_encoder_name = "vertical_canvas_audio_encoder_";
+			std::string audio_encoder_name = "restream_vertical_audio_encoder_";
 			audio_encoder_name += it->name;
 			OBSEncoderAutoRelease aenc = obs_audio_encoder_create(
 				aenc_name, audio_encoder_name.c_str(), s, obs_data_get_int(it->settings, "audio_track"), nullptr);
@@ -6951,7 +6914,7 @@ void CanvasDock::CreateStreamOutput(std::vector<StreamServer>::iterator it)
 			}
 			obs_output_release(it->output);
 		}
-		std::string name = "vertical_canvas_stream";
+		std::string name = "restream_vertical_stream";
 		if (!it->name.empty()) {
 			name += "_";
 			name += it->name;
@@ -7053,7 +7016,7 @@ OBSEncoderAutoRelease CanvasDock::GetStreamAudioEncoder()
 	}
 	if (!audio_encoder) {
 		audio_encoder =
-			obs_audio_encoder_create("ffmpeg_aac", "vertical_canvas_audio_encoder", audio_settings, mix_idx, nullptr);
+			obs_audio_encoder_create("ffmpeg_aac", "restream_vertical_audio_encoder", audio_settings, mix_idx, nullptr);
 		obs_encoder_set_audio(audio_encoder, obs_get_audio());
 		for (auto it = streamOutputs.begin(); it != streamOutputs.end(); ++it) {
 			obs_output_set_audio_encoder(it->output, audio_encoder, 0);
@@ -7114,7 +7077,7 @@ void CanvasDock::StartStream()
 		obs_data_release(s);
 
 		CreateStreamOutput(it);
-		if (it->settings && obs_data_get_bool(it->settings, "advanced") && obs_get_module("aitum-multistream")) {
+		if (it->settings && obs_data_get_bool(it->settings, "advanced")) {
 			blog(LOG_INFO, "[Vertical Plugin] Start output '%s' with multistream advanced settings", it->name.c_str());
 			auto venc_name = obs_data_get_string(it->settings, "video_encoder");
 			if (!venc_name || venc_name[0] == '\0') {
@@ -7131,7 +7094,7 @@ void CanvasDock::StartStream()
 					obs_data_apply(ves_apply, ves);
 					obs_data_release(ves);
 				}
-				std::string video_encoder_name = "vertical_canvas_video_encoder_";
+				std::string video_encoder_name = "restream_vertical_video_encoder_";
 				video_encoder_name += it->name;
 				OBSEncoderAutoRelease venc =
 					obs_video_encoder_create(venc_name, video_encoder_name.c_str(), ves_apply, nullptr);
@@ -7189,7 +7152,7 @@ void CanvasDock::StartStream()
 					obs_data_apply(aes_apply, aes);
 					obs_data_release(aes);
 				}
-				std::string audio_encoder_name = "vertical_canvas_audio_encoder_";
+				std::string audio_encoder_name = "restream_vertical_audio_encoder_";
 				audio_encoder_name += it->name;
 				OBSEncoderAutoRelease aenc = obs_audio_encoder_create(
 					aenc_name, audio_encoder_name.c_str(), aes_apply, obs_data_get_int(it->settings, "audio_track"),
@@ -7562,7 +7525,7 @@ void CanvasDock::LoadScenes()
 					    !obs_weak_source_references_source(potential_source, f->source)) {
 						return true;
 					}
-					if (strcmp("OBSBasic.SelectScene", obs_hotkey_get_name(key)) != 0) {
+					if (strcmp("RestreamVertical.SelectScene", obs_hotkey_get_name(key)) != 0) {
 						return true;
 					}
 					f->found = true;
@@ -7574,7 +7537,7 @@ void CanvasDock::LoadScenes()
 				ssn += " ";
 				ssn += obs_frontend_get_locale_string("Basic.Hotkeys.SelectScene");
 				obs_hotkey_register_source(
-					src, "OBSBasic.SelectScene", ssn.c_str(),
+					src, "RestreamVertical.SelectScene", ssn.c_str(),
 					[](void *data, obs_hotkey_id, obs_hotkey_t *key, bool pressed) {
 						if (!pressed) {
 							return;
@@ -9246,7 +9209,7 @@ bool CanvasDock::LoadStreamOutputs(obs_data_array_t *) // outputs
 	ss.name = "Restream";
 	ss.stream_server = "rtmp://live.restream.io/live";
 	ss.stream_key = "re_";
-	ss.service = obs_service_create("rtmp_custom", "vertical_canvas_stream_service_0", nullptr, nullptr);
+	ss.service = obs_service_create("rtmp_custom", "restream_vertical_stream_service_0", nullptr, nullptr);
 	ss.enabled = true;
 	streamOutputs.push_back(ss);
 
@@ -9303,7 +9266,7 @@ bool CanvasDock::LoadStreamOutputs(obs_data_array_t *) // outputs
 	//	ss.enabled = obs_data_get_bool(item, "enabled");
 	//	if (ss.enabled)
 	//		enabled_count++;
-	//	std::string service_name = "vertical_canvas_stream_service_";
+	//	std::string service_name = "restream_vertical_stream_service_";
 	//	service_name += std::to_string(i);
 	//	bool whip = strstr(ss.stream_server.c_str(), "whip") != nullptr;
 	//	ss.service = obs_service_create(whip ? "whip_custom" : "rtmp_custom", service_name.c_str(), nullptr, nullptr);
