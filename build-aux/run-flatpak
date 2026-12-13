@@ -7,8 +7,8 @@ root=${1:?Usage: run-flatpak TEST_DIRECTORY [OBS options...]}
 shift
 mkdir -p "$root"/{config,data,cache,state}
 root=$(cd "$root" && pwd -P)
-plugin="$root/data/obs-studio/plugins/vertical-canvas"
-if [[ ! -f "$plugin/vertical-canvas.so" ]]; then
+plugin="$root/data/obs-studio/plugins/restream-vertical"
+if [[ ! -f "$plugin/restream-vertical.so" ]]; then
     echo "Extract the plugin archive into $root/data/obs-studio/plugins first." >&2
     exit 1
 fi
@@ -35,9 +35,9 @@ exec flatpak run --app-path="$(flatpak info --show-location "$app")/files" \
     export XDG_CONFIG_HOME="$1/config" XDG_DATA_HOME="$1/data"
     export XDG_CACHE_HOME="$1/cache" XDG_STATE_HOME="$1/state"
     test -w "$XDG_CONFIG_HOME"
-    test -f "$XDG_DATA_HOME/obs-studio/plugins/vertical-canvas/vertical-canvas.so"
-    if [ -e /app/plugins/VerticalCanvas ]; then
-        echo "Aitum Vertical extension is still mounted; cancelling test." >&2
+    test -f "$XDG_DATA_HOME/obs-studio/plugins/restream-vertical/restream-vertical.so"
+    if [ -n "$(ls -A /app/plugins)" ]; then
+        echo "Flatpak extensions are still mounted; cancelling test." >&2
         exit 1
     fi
     shift

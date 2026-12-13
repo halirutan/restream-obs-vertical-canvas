@@ -22,6 +22,6 @@ jobs:
         run: ./build-aux/build-flatpak
       - uses: actions/upload-artifact@v4
         with:
-          name: vertical-canvas-flatpak-x86_64
-          path: build/flatpak/vertical-canvas-flatpak-*.tar.gz
+          name: restream-vertical-flatpak-x86_64
+          path: build/flatpak/restream-vertical-flatpak-*.tar.gz
           if-no-files-found: error

@@ -25,10 +25,11 @@ flatpak run --devel --command=sh --unshare=network \
 ' sh "$src" "$out" "$package"
 
 # OBS 33 searches $XDG_DATA_HOME/obs-studio/plugins/<module>/.
-mkdir "$package/vertical-canvas"
-mv "$package/stage/lib/obs-plugins/vertical-canvas.so" "$package/vertical-canvas/"
-mv "$package/stage/share/obs/obs-plugins/vertical-canvas" "$package/vertical-canvas/data"
-cp "$src/LICENSE" "$package/vertical-canvas/"
-archive="$out/vertical-canvas-flatpak-$(flatpak --default-arch).tar.gz"
-tar -C "$package" -czf "$archive" vertical-canvas
+module=restream-vertical
+mkdir "$package/$module"
+mv "$package/stage/lib/obs-plugins/$module.so" "$package/$module/"
+mv "$package/stage/share/obs/obs-plugins/$module" "$package/$module/data"
+cp "$src/LICENSE" "$package/$module/"
+archive="$out/$module-flatpak-$(flatpak --default-arch).tar.gz"
+tar -C "$package" -czf "$archive" "$module"
 echo "Created $archive"

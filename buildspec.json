@@ -36,13 +36,13 @@
             "bundleId": "io.restream.vertical"
         }
     },
-    "name": "vertical-canvas",
+    "name": "restream-vertical",
     "displayName": "Restream Vertical",
     "version": "1.2.1",
-    "author": "Aitum",
+    "author": "Restream",
     "website": "https://restream.io",
     "email": "support@restream.io",
     "uuids": {
-        "windowsApp": "9072EA15-785B-4BD9-8310-68CEECDA2117"
+        "windowsApp": "B8BE922B-6DF4-48DF-81C7-813E34B023AA"
     }
 }

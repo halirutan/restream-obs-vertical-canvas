@@ -51,8 +51,8 @@ extern "C" {
 void cleanup_download_update_info();
 
 OBS_DECLARE_MODULE()
-OBS_MODULE_AUTHOR("Aitum");
-OBS_MODULE_USE_DEFAULT_LOCALE("vertical-canvas", "en-US")
+OBS_MODULE_AUTHOR("Restream");
+OBS_MODULE_USE_DEFAULT_LOCALE("restream-vertical", "en-US")
 
 #define HANDLE_RADIUS 4.0f
 #define HANDLE_SEL_RADIUS (HANDLE_RADIUS * 1.5f)
