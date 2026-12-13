@@ -248,6 +248,7 @@ private:
 	bool stream_stopping = false;
 	uint64_t multitrack_stream_start_ns = 0;
 	bool main_stream_multitrack = false;
+	OBSWeakEncoder multitrack_canvas_encoder;
 
 	QColor GetSelectionColor() const;
 	QColor GetCropColor() const;

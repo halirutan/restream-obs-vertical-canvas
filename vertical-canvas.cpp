@@ -69,16 +69,13 @@ inline std::list<CanvasDock *> canvas_docks;
 // With multitrack video on, OBS itself carries the vertical canvas as extra tracks of the enhanced RTMP stream,
 // so the main service url and our own output must stay out of the way. Once that output is prepared (before
 // STREAMING_STARTING) the frontend hands it out instead of the regular one, named "<proto> multitrack video".
-static bool multitrack_video_streaming()
+static bool multitrack_video_streaming(obs_output_t *streaming_output)
 {
-	auto streaming_output = obs_frontend_get_streaming_output();
 	if (!streaming_output) {
 		return false;
 	}
 	const char *name = obs_output_get_name(streaming_output);
-	bool multitrack = name && strstr(name, "multitrack video") != nullptr;
-	obs_output_release(streaming_output);
-	return multitrack;
+	return name && strstr(name, "multitrack video") != nullptr;
 }
 
 // Mirrors how OBS decides to build the multitrack output (BasicOutputHandler ctor): an explicit
@@ -8646,8 +8643,20 @@ void CanvasDock::MainStreamStarting()
 {
 	blog(LOG_INFO, "[Vertical Plugin] Main stream starting");
 
-	main_stream_multitrack = multitrack_video_streaming();
+	OBSOutputAutoRelease output = obs_frontend_get_streaming_output();
+	main_stream_multitrack = multitrack_video_streaming(output);
+	multitrack_canvas_encoder = nullptr;
 	if (main_stream_multitrack) {
+		// Before encoding starts the track still points to the canvas. GPU scaling
+		// can replace its video_t with an encoder-only mix by STREAMING_STARTED.
+		auto video = canvas ? obs_canvas_get_video(canvas) : nullptr;
+		for (size_t idx = 0; video && idx < MAX_OUTPUT_VIDEO_ENCODERS; idx++) {
+			auto enc = obs_output_get_video_encoder2(output, idx);
+			if (enc && obs_encoder_video(enc) == video) {
+				multitrack_canvas_encoder = OBSGetWeakRef(enc);
+				break;
+			}
+		}
 		blog(LOG_INFO, "[Vertical Plugin] Multitrack video stream, main stream url left as is");
 		return;
 	}
@@ -8662,16 +8671,9 @@ void CanvasDock::MainStreamStart()
 	CheckReplayBuffer(true);
 	if (main_stream_multitrack) {
 		// the button shows the stream time only when OBS really carries this canvas
-		auto streaming_output = obs_frontend_get_streaming_output();
-		if (streaming_output) {
-			for (size_t idx = 0; idx < MAX_OUTPUT_VIDEO_ENCODERS; idx++) {
-				auto enc = obs_output_get_video_encoder2(streaming_output, idx);
-				if (enc && obs_encoder_active(enc) && canvas && obs_encoder_video(enc) == obs_canvas_get_video(canvas)) {
-					multitrack_stream_start_ns = os_gettime_ns();
-					break;
-				}
-			}
-			obs_output_release(streaming_output);
+		auto enc = OBSGetStrongRef(multitrack_canvas_encoder);
+		if (enc && obs_encoder_active(enc)) {
+			multitrack_stream_start_ns = os_gettime_ns();
 		}
 		blog(LOG_INFO, "[Vertical Plugin] Multitrack video stream, own vertical output not started%s",
 		     multitrack_stream_start_ns ? "" : ", canvas is not part of the multitrack stream");
@@ -8688,6 +8690,7 @@ void CanvasDock::MainStreamStop()
 	blog(LOG_INFO, "[Vertical Plugin] Main stream stop");
 
 	multitrack_stream_start_ns = 0;
+	multitrack_canvas_encoder = nullptr;
 	CheckReplayBuffer();
 	// if (streamingMatchMain || true)
 	StopStream();
