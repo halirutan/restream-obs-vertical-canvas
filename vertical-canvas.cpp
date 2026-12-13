@@ -1873,7 +1873,8 @@ CanvasDock::~CanvasDock()
 		if (obs_output_active(it->output)) {
 			obs_output_stop(it->output);
 		}
-		obs_service_release(obs_output_get_service(it->output));
+		// The service is created even if we never start a separate vertical output.
+		obs_service_release(it->service);
 		obs_output_release(it->output);
 		obs_data_release(it->settings);
 	}
