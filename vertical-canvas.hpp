@@ -333,7 +333,7 @@ private:
 	void HandleRecordError(int code, QString last_error);
 
 	void CreateScenesRow();
-	void AddScene(QString duplicate = "", bool ask_name = true);
+	void AddScene(obs_source_t *copyFrom = nullptr, bool ask_name = true);
 	void RemoveScene(const QString &sceneName);
 	void SetLinkedScene(obs_source_t *scene, const QString &linkedScene);
 	bool HasScene(QString scene) const;

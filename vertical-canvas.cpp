@@ -874,10 +874,13 @@ CanvasScenesDock *CanvasDock::GetScenesDock()
 	return scenesDock;
 }
 
-void CanvasDock::AddScene(QString duplicate, bool ask_name)
+void CanvasDock::AddScene(obs_source_t *copyFrom, bool ask_name)
 {
-	const std::string defaultName = std::string("Restream ") + obs_module_text("VerticalScene");
-	std::string name = duplicate.isEmpty() ? defaultName : duplicate.toStdString();
+	OBSCanvasAutoRelease origin = copyFrom ? obs_source_get_canvas(copyFrom) : nullptr;
+	const bool importing = copyFrom && origin != canvas;
+	const std::string defaultName = std::string("Restream ") +
+					(importing ? obs_source_get_name(copyFrom) : obs_module_text("VerticalScene"));
+	std::string name = defaultName;
 	obs_source_t *s = obs_canvas_get_source_by_name(canvas, name.c_str());
 	int i = 0;
 	while (s) {
@@ -899,17 +902,25 @@ void CanvasDock::AddScene(QString duplicate, bool ask_name)
 		}
 
 		obs_source_t *new_scene = nullptr;
-		if (!duplicate.isEmpty()) {
-			auto origScene = obs_canvas_get_scene_by_name(canvas, duplicate.toUtf8().constData());
-			if (origScene) {
-				new_scene = obs_scene_get_source(obs_scene_duplicate(origScene, name.c_str(), OBS_SCENE_DUP_REFS));
-				obs_scene_release(origScene);
+		if (copyFrom) {
+			// OBS duplicates on the source canvas. Move only the new scene, never
+			// the original. As in Duplicate, inputs are shared and transforms copied.
+			if (obs_source_removed(copyFrom)) {
+				return;
 			}
-		}
-		if (!new_scene) {
+			auto copy = obs_scene_duplicate(obs_scene_from_source(copyFrom), name.c_str(), OBS_SCENE_DUP_REFS);
+			if (!copy) {
+				return;
+			}
+			if (importing) {
+				obs_canvas_move_scene(copy, canvas);
+			}
+			new_scene = obs_scene_get_source(copy);
+		} else {
 			obs_scene_t *canvas_scene = obs_canvas_scene_create(canvas, name.c_str());
 			new_scene = obs_scene_get_source(canvas_scene);
-
+		}
+		if (!copyFrom || importing) {
 			std::string ssn = obs_canvas_get_name(canvas);
 			ssn += " ";
 			ssn += obs_frontend_get_locale_string("Basic.Hotkeys.SelectScene");
@@ -7549,7 +7560,7 @@ void CanvasDock::LoadScenes()
 		}
 	}
 	if ((scenesDock && scenesDock->sceneList->count() == 0) || (scenesCombo && scenesCombo->count() == 0)) {
-		AddScene("", false);
+		AddScene(nullptr, false);
 	}
 
 	if (scenesDock && scenesDock->sceneList->currentRow() < 0) {
