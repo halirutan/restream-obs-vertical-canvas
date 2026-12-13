@@ -52,6 +52,11 @@ runs:
       run: |
         : Install Dependencies 🛍️
         echo ::group::Install Dependencies
+        # Ubuntu 26.04 runners prefer amd64v3, but the OBS PPA only publishes
+        # its binaries in the signed amd64 index (Aitum 62a43f5).
+        if [[ $(lsb_release -rs) == 26.04 ]]; then
+          echo '#clear APT::Architecture-Variants;' | sudo tee /etc/apt/apt.conf.d/99obs-architecture
+        fi
         sudo apt update
       
         : Install system dependencies 🛍️

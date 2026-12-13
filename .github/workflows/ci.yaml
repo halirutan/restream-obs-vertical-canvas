@@ -1,0 +1,19 @@
+name: Build and check plugins
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    uses: ./.github/workflows/build-project.yaml
+  flatpak:
+    uses: ./.github/workflows/build-flatpak.yaml

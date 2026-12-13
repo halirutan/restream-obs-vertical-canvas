@@ -28,6 +28,24 @@ For support, please visit our [Help Center](https://support.restream.io/)
 
 # Build
 
+## GitHub Actions
+
+[Build and check plugins](https://github.com/halirutan/restream-obs-vertical-canvas/actions/workflows/ci.yaml) runs on pushes and
+pull requests to `main`. Open a run and download the artifact for your OBS
+installation. Extract the outer GitHub ZIP first.
+
+| OBS installation | Artifact |
+| --- | --- |
+| Windows x64 | Installer and ZIP archives |
+| macOS (Apple silicon or Intel) | Universal `.pkg` |
+| Native Ubuntu 24.04 or 26.04 x86-64 (OBS Project PPA) | `.deb` for the matching Ubuntu release |
+| Flathub OBS x86-64 on Linux | `restream-vertical-flatpak-x86_64.tar.gz` |
+
+These are unsigned development builds. CI checks compilation and packaging;
+it does not run OBS or stream. On Windows and macOS, the in-plugin updater
+points to Restream's official builds. Use this fork's artifacts for upgrades
+to keep the separate plugin identity.
+
 ## Linux: OBS Studio 33 Flatpak
 
 Build a per-user plugin archive with the OBS Flatpak's own Qt, libobs and
@@ -41,9 +59,8 @@ flatpak install flathub "$(flatpak info --show-sdk com.obsproject.Studio)"
 archive="$PWD/build/flatpak/restream-vertical-flatpak-$(flatpak --default-arch).tar.gz"
 ```
 
-The **Build Linux plugin for OBS Flatpak** workflow also builds this archive
-on manual dispatch. Extract the GitHub artifact ZIP first. The `.tar.gz` is
-for the OBS Flatpak, not a system package. Rebuild after changing OBS runtime
+The **Build Linux plugin for OBS Flatpak** workflow can also be run manually.
+The `.tar.gz` is for the OBS Flatpak. Rebuild after changing OBS runtime
 branches; the in-plugin installer only supports Windows and macOS.
 
 ### Try it with a separate configuration
