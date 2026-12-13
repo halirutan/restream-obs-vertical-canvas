@@ -6367,6 +6367,9 @@ OBSEncoderAutoRelease CanvasDock::GetStreamVideoEncoder()
 					    preset);
 
 			obs_data_set_string(video_settings, "rate_control", "CBR");
+			// Match OBS's Restream.io recommendation. Outputs joining an encoder
+			// already used by Backtrack must wait for its next keyframe.
+			obs_data_set_int(video_settings, "keyint_sec", 2);
 			if (!streamingVideoBitrate) {
 				const int sVideoBitrate = (int)config_get_uint(config, "SimpleOutput", "VBitrate");
 				obs_data_set_int(video_settings, "bitrate", sVideoBitrate);
