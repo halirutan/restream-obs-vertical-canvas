@@ -827,10 +827,12 @@ void obs_module_post_load(void)
 	obs_websocket_vendor_register_request(vendor, "pause_recording", vendor_request_pause_recording, nullptr);
 	obs_websocket_vendor_register_request(vendor, "unpause_recording", vendor_request_unpause_recording, nullptr);
 
-	// Check for updates
-	version_update_info = update_info_create_single("[Vertical Plugin]", "OBS", 
+#if defined(_WIN32) || defined(__APPLE__)
+	// Restream's update feed only provides Windows and macOS installers.
+	version_update_info = update_info_create_single("[Vertical Plugin]", "OBS",
 							RESTREAM_PLUGIN_BASE_URL "/obs-vertical-plugin-version.json",
 							version_info_downloaded, nullptr);
+#endif
 }
 
 void obs_module_unload(void)
