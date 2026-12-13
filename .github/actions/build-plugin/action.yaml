@@ -67,9 +67,6 @@ runs:
         
         : Install OBS Qt6 dependencies 🛍️
         sudo apt install qt6-base-dev qt6-base-private-dev libqt6svg6-dev qt6-wayland qt6-image-formats-plugins
-        eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-        echo "/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin" >> $GITHUB_PATH
-        brew install --quiet zsh
         echo ::endgroup::
 
     - name: Run Ubuntu Build

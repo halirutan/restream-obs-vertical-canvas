@@ -41,6 +41,7 @@
       "description": "Build for macOS (Universal binary) for CI",
       "generator": "Xcode",
       "cacheVariables": {
+        "ENABLE_CCACHE": true,
         "CMAKE_COMPILE_WARNING_AS_ERROR": true
       }
     },
@@ -96,6 +97,7 @@
       "displayName": "Ubuntu x86_64 CI build",
       "description": "Build for Ubuntu x86_64 on CI",
       "cacheVariables": {
+        "ENABLE_CCACHE": true,
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_COMPILE_WARNING_AS_ERROR": false
       }

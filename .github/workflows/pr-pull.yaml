@@ -43,7 +43,7 @@ jobs:
     env:
       S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get Plugin Info
         id: plugin-info
@@ -55,7 +55,7 @@ jobs:
           echo "commitHash=${COMMIT_HASH}" >> $GITHUB_OUTPUT
 
       - name: Download All Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
