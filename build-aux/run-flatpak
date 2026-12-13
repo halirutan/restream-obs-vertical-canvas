@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Try Restream Vertical without loading Flatpak extensions or the normal OBS profile.
+set -euo pipefail
+
+app=com.obsproject.Studio
+root=${1:?Usage: run-flatpak TEST_DIRECTORY [OBS options...]}
+shift
+mkdir -p "$root"/{config,data,cache,state}
+root=$(cd "$root" && pwd -P)
+plugin="$root/data/obs-studio/plugins/vertical-canvas"
+if [[ ! -f "$plugin/vertical-canvas.so" ]]; then
+    echo "Extract the plugin archive into $root/data/obs-studio/plugins first." >&2
+    exit 1
+fi
+global="$root/config/obs-studio/global.ini"
+if [[ -f "$global" ]]; then
+    # OBS stores absolute locations. A copied global.ini can redirect writes
+    # to the original profile even after XDG_CONFIG_HOME has changed.
+    while IFS='=' read -r key path; do
+        case "$key" in
+            Configuration|SceneCollections|Profiles|PluginManagerSettings)
+                if [[ "$path" != "$root/config" ]]; then
+                    echo "Unexpected OBS path in $global. Use a fresh test directory." >&2
+                    exit 1
+                fi
+                ;;
+        esac
+    done < "$global"
+fi
+
+# Supplying /app explicitly skips Flatpak's automatic plugin extension mounts.
+exec flatpak run --app-path="$(flatpak info --show-location "$app")/files" \
+    --filesystem="$root" --command=sh "$app" -ec '
+    # Flatpak can override XDG_* supplied via --env. Set them inside the sandbox.
+    export XDG_CONFIG_HOME="$1/config" XDG_DATA_HOME="$1/data"
+    export XDG_CACHE_HOME="$1/cache" XDG_STATE_HOME="$1/state"
+    test -w "$XDG_CONFIG_HOME"
+    test -f "$XDG_DATA_HOME/obs-studio/plugins/vertical-canvas/vertical-canvas.so"
+    if [ -e /app/plugins/VerticalCanvas ]; then
+        echo "Aitum Vertical extension is still mounted; cancelling test." >&2
+        exit 1
+    fi
+    shift
+    exec obs --multi "$@"
+' sh "$root" "$@"
