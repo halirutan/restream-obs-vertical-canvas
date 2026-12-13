@@ -417,9 +417,9 @@ private slots:
 	void StartVirtualCam();
 	void StopVirtualCam();
 	void SetRecordAudioEncoders(obs_output_t *output);
-	obs_encoder_t *GetRecordVideoEncoder();
-	obs_encoder_t *GetStreamVideoEncoder();
-	obs_encoder_t *GetStreamAudioEncoder();
+	OBSEncoderAutoRelease GetRecordVideoEncoder();
+	OBSEncoderAutoRelease GetStreamVideoEncoder();
+	OBSEncoderAutoRelease GetStreamAudioEncoder();
 	void ShowNoReplayOutputError();
 	void StartRecord();
 	void StopRecord();

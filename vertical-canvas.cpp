@@ -5913,9 +5913,9 @@ void CanvasDock::SetRecordAudioEncoders(obs_output_t *output)
 			if ((record_audio_tracks & (1ll << i)) == 0) {
 				continue;
 			}
-			obs_encoder_t *aet = obs_output_get_audio_encoder(replayOutput, idx);
+			OBSEncoderAutoRelease aet = obs_encoder_get_ref(obs_output_get_audio_encoder(replayOutput, idx));
 			if (!aet && recordOutput) {
-				aet = obs_output_get_audio_encoder(recordOutput, idx);
+				aet = obs_encoder_get_ref(obs_output_get_audio_encoder(recordOutput, idx));
 			}
 			if (aet && strcmp(obs_encoder_get_id(aet), "ffmpeg_aac") != 0) {
 				aet = nullptr;
@@ -5983,9 +5983,9 @@ void CanvasDock::SetRecordAudioEncoders(obs_output_t *output)
 				aef = obs_output_get_audio_encoder(main_output, idx);
 			}
 			if (aef) {
-				obs_encoder_t *aet = obs_output_get_audio_encoder(replayOutput, idx);
+				OBSEncoderAutoRelease aet = obs_encoder_get_ref(obs_output_get_audio_encoder(replayOutput, idx));
 				if (!aet && recordOutput) {
-					aet = obs_output_get_audio_encoder(recordOutput, idx);
+					aet = obs_encoder_get_ref(obs_output_get_audio_encoder(recordOutput, idx));
 				}
 				if (aet && strcmp(obs_encoder_get_id(aef), obs_encoder_get_id(aet)) != 0) {
 					aet = nullptr;
@@ -6272,9 +6272,11 @@ const char *get_simple_output_encoder(const char *encoder)
 	return "obs_x264";
 }
 
-obs_encoder_t *CanvasDock::GetStreamVideoEncoder()
+// Output getters borrow encoders; setters retain their own reference. Keep one
+// local reference for both reused and newly created encoders until assignment.
+OBSEncoderAutoRelease CanvasDock::GetStreamVideoEncoder()
 {
-	obs_encoder_t *video_encoder = nullptr;
+	OBSEncoderAutoRelease video_encoder;
 	const char *enc_id = nullptr;
 	obs_data_t *video_settings = nullptr;
 	bool useRecordEncoder = false;
@@ -6307,8 +6309,9 @@ obs_encoder_t *CanvasDock::GetStreamVideoEncoder()
 						auto enc = obs_output_get_video_encoder2(streaming_output, idx);
 						if (enc && obs_encoder_active(enc) &&
 						    obs_encoder_video(enc) == obs_canvas_get_video(canvas)) {
+							video_encoder = obs_encoder_get_ref(enc);
 							obs_output_release(streaming_output);
-							return enc;
+							return video_encoder;
 						}
 					}
 					obs_output_release(streaming_output);
@@ -6399,18 +6402,18 @@ obs_encoder_t *CanvasDock::GetStreamVideoEncoder()
 		}
 	}
 	if (se && strcmp(enc_id, obs_encoder_get_id(se)) == 0) {
-		video_encoder = se;
+		video_encoder = obs_encoder_get_ref(se);
 	}
 	if (!video_encoder && useRecordEncoder && recordOutput) {
 		auto re = obs_output_get_video_encoder(recordOutput);
 		if (re && strcmp(enc_id, obs_encoder_get_id(re)) == 0) {
-			video_encoder = re;
+			video_encoder = obs_encoder_get_ref(re);
 		}
 	}
 	if (!video_encoder && useRecordEncoder && replayOutput) {
 		auto re = obs_output_get_video_encoder(replayOutput);
 		if (re && strcmp(enc_id, obs_encoder_get_id(re)) == 0) {
-			video_encoder = re;
+			video_encoder = obs_encoder_get_ref(re);
 		}
 	}
 	if (!video_encoder) {
@@ -6435,9 +6438,9 @@ obs_encoder_t *CanvasDock::GetStreamVideoEncoder()
 	return video_encoder;
 }
 
-obs_encoder_t *CanvasDock::GetRecordVideoEncoder()
+OBSEncoderAutoRelease CanvasDock::GetRecordVideoEncoder()
 {
-	obs_encoder_t *video_encoder = nullptr;
+	OBSEncoderAutoRelease video_encoder;
 	const char *enc_id = nullptr;
 	obs_data_t *settings = nullptr;
 	if (record_advanced_settings) {
@@ -6467,13 +6470,13 @@ obs_encoder_t *CanvasDock::GetRecordVideoEncoder()
 	if (!video_encoder && replayOutput) {
 		auto re = obs_output_get_video_encoder(replayOutput);
 		if (re && strcmp(enc_id, obs_encoder_get_id(re)) == 0) {
-			video_encoder = re;
+			video_encoder = obs_encoder_get_ref(re);
 		}
 	}
 	if (!video_encoder && recordOutput) {
 		auto re = obs_output_get_video_encoder(recordOutput);
 		if (re && strcmp(enc_id, obs_encoder_get_id(re)) == 0) {
-			video_encoder = re;
+			video_encoder = obs_encoder_get_ref(re);
 		}
 	}
 	if (!video_encoder) {
@@ -6489,8 +6492,8 @@ obs_encoder_t *CanvasDock::GetRecordVideoEncoder()
 			main_output = obs_frontend_get_recording_output();
 		}
 		auto enc = obs_output_get_video_encoder(main_output);
-		obs_output_release(main_output);
 		obs_data_t *d = obs_encoder_get_settings(enc);
+		obs_output_release(main_output);
 		obs_encoder_update(video_encoder, d);
 		if (!recordVideoBitrate) {
 			recordVideoBitrate = (uint32_t)obs_data_get_int(d, "bitrate");
@@ -6749,7 +6752,7 @@ void CanvasDock::StartStreamOutput(std::vector<StreamServer>::iterator it) {
 			}
 			std::string video_encoder_name = "vertical_canvas_video_encoder_";
 			video_encoder_name += it->name;
-			auto venc = obs_video_encoder_create(venc_name, video_encoder_name.c_str(), s, nullptr);
+			OBSEncoderAutoRelease venc = obs_video_encoder_create(venc_name, video_encoder_name.c_str(), s, nullptr);
 			obs_data_release(s);
 			obs_encoder_set_video(venc, obs_canvas_get_video(canvas));
 			auto divisor = obs_data_get_int(it->settings, "frame_rate_divisor");
@@ -6803,8 +6806,8 @@ void CanvasDock::StartStreamOutput(std::vector<StreamServer>::iterator it) {
 			}
 			std::string audio_encoder_name = "vertical_canvas_audio_encoder_";
 			audio_encoder_name += it->name;
-			auto aenc = obs_audio_encoder_create(aenc_name, audio_encoder_name.c_str(), s,
-							     obs_data_get_int(it->settings, "audio_track"), nullptr);
+			OBSEncoderAutoRelease aenc = obs_audio_encoder_create(
+				aenc_name, audio_encoder_name.c_str(), s, obs_data_get_int(it->settings, "audio_track"), nullptr);
 			obs_data_release(s);
 			obs_encoder_set_audio(aenc, obs_get_audio());
 			obs_output_set_audio_encoder(it->output, aenc, 0);
@@ -6981,7 +6984,7 @@ void CanvasDock::CreateStreamOutput(std::vector<StreamServer>::iterator it)
 	signal_handler_connect(signal, "stop", stream_output_stop, this);
 }
 
-obs_encoder_t *CanvasDock::GetStreamAudioEncoder()
+OBSEncoderAutoRelease CanvasDock::GetStreamAudioEncoder()
 {
 	const auto audio_settings = obs_data_create();
 
@@ -7041,10 +7044,11 @@ obs_encoder_t *CanvasDock::GetStreamAudioEncoder()
 			obs_data_set_int(audio_settings, "bitrate", audioBitrate);
 		}
 	}
-	obs_encoder_t *audio_encoder = nullptr;
+	OBSEncoderAutoRelease audio_encoder;
 	for (auto it = streamOutputs.begin(); it != streamOutputs.end(); ++it) {
-		if (!audio_encoder) {
-			audio_encoder = obs_output_get_audio_encoder(it->output, 0);
+		audio_encoder = obs_encoder_get_ref(obs_output_get_audio_encoder(it->output, 0));
+		if (audio_encoder) {
+			break;
 		}
 	}
 	if (!audio_encoder) {
@@ -7092,8 +7096,8 @@ void CanvasDock::StartStream()
 		return;
 	}
 
-	obs_encoder_t *video_encoder = nullptr;
-	obs_encoder_t *audio_encoder = nullptr;
+	OBSEncoderAutoRelease video_encoder;
+	OBSEncoderAutoRelease audio_encoder;
 	const bool started_video = StartVideo();
 	for (auto it = streamOutputs.begin(); it != streamOutputs.end(); ++it) {
 		if (!it->enabled) {
@@ -7129,7 +7133,8 @@ void CanvasDock::StartStream()
 				}
 				std::string video_encoder_name = "vertical_canvas_video_encoder_";
 				video_encoder_name += it->name;
-				auto venc = obs_video_encoder_create(venc_name, video_encoder_name.c_str(), ves_apply, nullptr);
+				OBSEncoderAutoRelease venc =
+					obs_video_encoder_create(venc_name, video_encoder_name.c_str(), ves_apply, nullptr);
 				obs_data_release(ves_apply);
 				obs_encoder_set_video(venc, obs_canvas_get_video(canvas));
 				auto divisor = obs_data_get_int(it->settings, "frame_rate_divisor");
@@ -7186,8 +7191,9 @@ void CanvasDock::StartStream()
 				}
 				std::string audio_encoder_name = "vertical_canvas_audio_encoder_";
 				audio_encoder_name += it->name;
-				auto aenc = obs_audio_encoder_create(aenc_name, audio_encoder_name.c_str(), aes_apply,
-								     obs_data_get_int(it->settings, "audio_track"), nullptr);
+				OBSEncoderAutoRelease aenc = obs_audio_encoder_create(
+					aenc_name, audio_encoder_name.c_str(), aes_apply, obs_data_get_int(it->settings, "audio_track"),
+					nullptr);
 				obs_data_release(aes_apply);
 				obs_encoder_set_audio(aenc, obs_get_audio());
 				obs_output_set_audio_encoder(it->output, aenc, 0);
