@@ -190,7 +190,7 @@ void CanvasScenesDock::ShowScenesContextMenu(QListWidgetItem *widget_item)
 			checkableAction->setDefaultWidget(checkBox);
 			linkedScenesMenu->addAction(checkableAction);
 
-			auto c = obs_data_get_array(settings, "canvas");
+			auto c = obs_data_get_array(settings, RESTREAM_SCENE_LINKS);
 			if (c) {
 				const auto count = obs_data_array_count(c);
 

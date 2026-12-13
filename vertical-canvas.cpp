@@ -61,8 +61,6 @@ OBS_MODULE_USE_DEFAULT_LOCALE("restream-vertical", "en-US")
 #define SPACER_LABEL_MARGIN 6.0f
 
 #define CANVAS_NAME "Restream Vertical"
-// canvas of the upstream Aitum plugin: it stays in the scene collection after this fork replaces that plugin
-#define AITUM_CANVAS_NAME "Aitum Vertical"
 
 inline std::list<CanvasDock *> canvas_docks;
 
@@ -878,13 +876,14 @@ CanvasScenesDock *CanvasDock::GetScenesDock()
 
 void CanvasDock::AddScene(QString duplicate, bool ask_name)
 {
-	std::string name = duplicate.isEmpty() ? obs_module_text("VerticalScene") : duplicate.toUtf8().constData();
+	const std::string defaultName = std::string("Restream ") + obs_module_text("VerticalScene");
+	std::string name = duplicate.isEmpty() ? defaultName : duplicate.toStdString();
 	obs_source_t *s = obs_canvas_get_source_by_name(canvas, name.c_str());
 	int i = 0;
 	while (s) {
 		obs_source_release(s);
 		i++;
-		name = obs_module_text("VerticalScene");
+		name = defaultName;
 		name += " ";
 		name += std::to_string(i);
 		s = obs_canvas_get_source_by_name(canvas, name.c_str());
@@ -930,8 +929,7 @@ void CanvasDock::AddScene(QString duplicate, bool ask_name)
 				},
 				this);
 		}
-		auto sh = obs_source_get_signal_handler(new_scene);
-		signal_handler_connect(sh, "rename", source_rename, this);
+		signal_handler_connect(obs_source_get_signal_handler(new_scene), "rename", source_rename, this);
 		auto sn = QString::fromUtf8(obs_source_get_name(new_scene));
 		if (scenesCombo) {
 			scenesCombo->addItem(sn);
@@ -971,7 +969,7 @@ void CanvasDock::RemoveScene(const QString &sceneName)
 void CanvasDock::SetLinkedScene(obs_source_t *scene_, const QString &linkedScene)
 {
 	auto ss = obs_source_get_settings(scene_);
-	auto c = obs_data_get_array(ss, "canvas");
+	auto c = obs_data_get_array(ss, RESTREAM_SCENE_LINKS);
 
 	auto count = obs_data_array_count(c);
 	obs_data_t *found = nullptr;
@@ -993,7 +991,7 @@ void CanvasDock::SetLinkedScene(obs_source_t *scene_, const QString &linkedScene
 		if (!found) {
 			if (!c) {
 				c = obs_data_array_create();
-				obs_data_set_array(ss, "canvas", c);
+				obs_data_set_array(ss, RESTREAM_SCENE_LINKS, c);
 			}
 			found = obs_data_create();
 			obs_data_set_int(found, "width", canvas_width);
@@ -1646,7 +1644,6 @@ CanvasDock::CanvasDock(obs_data_t *settings, QWidget *parent)
 	currentSceneName = QString::fromUtf8(obs_data_get_string(settings, "current_scene"));
 
 	auto sh = obs_get_signal_handler();
-	signal_handler_connect(sh, "source_rename", source_rename, this);
 	signal_handler_connect(sh, "source_remove", source_remove, this);
 	signal_handler_connect(sh, "source_destroy", source_remove, this);
 	//signal_handler_connect(sh, "source_create", source_create, this);
@@ -1801,7 +1798,6 @@ CanvasDock::~CanvasDock()
 	scenesDock = nullptr;
 	transitionsDock = nullptr;
 	auto sh = obs_get_signal_handler();
-	signal_handler_disconnect(sh, "source_rename", source_rename, this);
 	signal_handler_disconnect(sh, "source_remove", source_remove, this);
 	signal_handler_disconnect(sh, "source_destroy", source_remove, this);
 	//signal_handler_disconnect(sh, "source_create", source_create, this);
@@ -5268,7 +5264,6 @@ void CanvasDock::AddSourceFromAction()
 bool CanvasDock::StartVideo()
 {
 	obs_canvas_t *c = nullptr;
-	obs_canvas_t *aitum_canvas = nullptr;
 	obs_frontend_canvas_list cl = {};
 	obs_frontend_get_canvases(&cl);
 	for (size_t i = 0; i < cl.canvases.num; i++) {
@@ -5276,65 +5271,16 @@ bool CanvasDock::StartVideo()
 			continue;
 		}
 		const char *name = obs_canvas_get_name(cl.canvases.array[i]);
-		if (!c && strcmp(name, CANVAS_NAME) == 0) {
+		if (strcmp(name, CANVAS_NAME) == 0) {
 			c = obs_canvas_get_ref(cl.canvases.array[i]);
-		} else if (!aitum_canvas && strcmp(name, AITUM_CANVAS_NAME) == 0) {
-			aitum_canvas = obs_canvas_get_ref(cl.canvases.array[i]);
+			break;
 		}
 	}
 	obs_frontend_canvas_list_free(&cl);
-	if (aitum_canvas && !c) {
-		// a canvas with our name can still be alive outside the OBS list (held by a running multitrack output after a
-		// collection switch); libobs would then rename to "Restream Vertical 2", so leave the migration for a later start
-		obs_canvas_t *alive = obs_get_canvas_by_name(CANVAS_NAME);
-		if (alive) {
-			obs_canvas_release(alive);
-			obs_canvas_release(aitum_canvas);
-			aitum_canvas = nullptr;
-			blog(LOG_INFO, "[Vertical Plugin] Canvas '%s' left as is, '%s' still exists", AITUM_CANVAS_NAME, CANVAS_NAME);
-		} else {
-			// take over the Aitum canvas instead of creating an empty one, so the vertical scenes made with the upstream plugin stay
-			obs_canvas_set_name(aitum_canvas, CANVAS_NAME);
-			blog(LOG_INFO, "[Vertical Plugin] Canvas '%s' renamed to '%s'", AITUM_CANVAS_NAME, CANVAS_NAME);
-			c = aitum_canvas;
-			aitum_canvas = nullptr;
-		}
-	}
 	if (canvas) {
 		obs_canvas_release(canvas);
 	}
 	canvas = c ? c : obs_frontend_add_canvas(CANVAS_NAME, nullptr, PROGRAM);
-	if (aitum_canvas) {
-		// a leftover Aitum canvas only clutters the Additional Canvas list of OBS; if that list points at it, point it at ours
-		auto config = obs_frontend_get_profile_config();
-		const char *extra_canvas = config_get_string(config, "Stream1", "MultitrackExtraCanvas");
-		if (extra_canvas && strcmp(extra_canvas, obs_canvas_get_uuid(aitum_canvas)) == 0) {
-			config_set_string(config, "Stream1", "MultitrackExtraCanvas", obs_canvas_get_uuid(canvas));
-			// OBS writes the profile config only from the settings dialog, so persist it here
-			config_save_safe(config, "tmp", nullptr);
-		}
-		// scenes of a canvas that no longer exists are loaded into the main canvas, so they go away together with it
-		std::list<obs_source_t *> scenes;
-		obs_canvas_enum_scenes(
-			aitum_canvas,
-			[](void *param, obs_source_t *scene) {
-				auto s = obs_source_get_ref(scene);
-				if (s) {
-					((std::list<obs_source_t *> *)param)->push_back(s);
-				}
-				return true;
-			},
-			&scenes);
-		for (auto scene : scenes) {
-			obs_source_remove(scene);
-			obs_source_release(scene);
-		}
-		// obs_canvas_remove, not obs_frontend_remove_canvas: the latter re-enters the OBS canvas list while it is being
-		// modified (the frontend removes its entry itself by the canvas_remove signal), which drops our canvas from the list on Windows
-		obs_canvas_remove(aitum_canvas);
-		obs_canvas_release(aitum_canvas);
-		blog(LOG_INFO, "[Vertical Plugin] Canvas '%s' removed with %zu scenes", AITUM_CANVAS_NAME, scenes.size());
-	}
 	auto ph = obs_get_proc_handler();
 	calldata_t cd2 = {0};
 	calldata_set_ptr(&cd2, "canvas", canvas);
@@ -5762,15 +5708,15 @@ void CanvasDock::StartRecord()
 	if (record_advanced_settings) {
 		if (filename_formatting.empty()) {
 			filename_formatting = config_get_string(config, "Output", "FilenameFormatting");
-			filename_formatting += "-vertical";
+			filename_formatting += "-restream-vertical";
 		}
 		if (filename_formatting.empty()) {
-			filename_formatting = "%CCYY-%MM-%DD %hh-%mm-%ss-vertical";
+			filename_formatting = "%CCYY-%MM-%DD %hh-%mm-%ss-restream-vertical";
 		}
 		filenameFormat = filename_formatting;
 	} else {
 		filenameFormat = config_get_string(config, "Output", "FilenameFormatting");
-		filenameFormat += "-vertical";
+		filenameFormat += "-restream-vertical";
 	}
 	if (!format || !strlen(format)) {
 		format = "mkv";
@@ -6083,16 +6029,16 @@ void CanvasDock::StartReplayBuffer()
 		std::string format = obs_data_get_string(settings, "format");
 		size_t start_pos = format.find("Replay");
 		if (start_pos != std::string::npos) {
-			format.replace(start_pos, 6, "Backtrack");
+			format.replace(start_pos, 6, "Restream Backtrack");
 			changed_format = true;
 		}
 		start_pos = format.find("replay");
 		if (start_pos != std::string::npos) {
-			format.replace(start_pos, 6, "backtrack");
+			format.replace(start_pos, 6, "restream-backtrack");
 			changed_format = true;
 		}
 		if (!changed_format) {
-			format += "-backtrack";
+			format += "-restream-backtrack";
 			changed_format = true;
 		}
 		replayFilename = format;
@@ -7553,8 +7499,7 @@ void CanvasDock::LoadScenes()
 					},
 					t);
 			}
-			auto sh = obs_source_get_signal_handler(src);
-			signal_handler_connect(sh, "rename", source_rename, t);
+			signal_handler_connect(obs_source_get_signal_handler(src), "rename", source_rename, t);
 			QString name = QString::fromUtf8(obs_source_get_name(src));
 			if (t->scenesCombo) {
 				t->scenesCombo->addItem(name);
@@ -7583,67 +7528,6 @@ void CanvasDock::LoadScenes()
 		},
 		this);
 
-	struct obs_frontend_source_list scenes = {};
-	obs_frontend_get_scenes(&scenes);
-	for (size_t i = 0; i < scenes.sources.num; i++) {
-		obs_source_t *src = scenes.sources.array[i];
-		obs_data_t *settings = obs_source_get_settings(src);
-		if (obs_data_get_bool(settings, "custom_size") && obs_data_get_int(settings, "cx") == canvas_width &&
-		    obs_data_get_int(settings, "cy") == canvas_height) {
-			obs_data_set_bool(settings, "custom_size", false);
-			auto sh = obs_source_get_signal_handler(src);
-			signal_handler_connect(sh, "rename", source_rename, this);
-			std::list<obs_sceneitem_t *> group_items;
-			obs_scene_enum_items(
-				obs_scene_from_source(src),
-				[](obs_scene_t *, obs_sceneitem_t *item, void *param) {
-					if (!obs_sceneitem_is_group(item)) {
-						return true;
-					}
-					auto groups = (std::list<obs_sceneitem_t *> *)param;
-					obs_sceneitem_addref(item);
-					groups->push_back(item);
-					return true;
-				},
-				&group_items);
-			foreach(auto &item, group_items)
-			{
-				obs_sceneitem_remove(item);
-			}
-			obs_canvas_move_scene(obs_scene_from_source(src), canvas);
-			obs_source_load(src);
-			foreach(auto &item, group_items)
-			{
-				obs_sceneitem_release(item);
-			}
-			QString name = QString::fromUtf8(obs_source_get_name(src));
-			const int order = (int)obs_data_get_int(settings, "order");
-			if (scenesCombo) {
-				scenesCombo->insertItem(order, name);
-			}
-			if (scenesDock) {
-				scenesDock->sceneList->insertItem(order, name);
-			}
-
-			if ((currentSceneName.isEmpty() && obs_data_get_bool(settings, "canvas_active")) ||
-			    name == currentSceneName) {
-				if (scenesCombo) {
-					scenesCombo->setCurrentText(name);
-				}
-				if (scenesDock) {
-					for (int j = 0; j < scenesDock->sceneList->count(); j++) {
-						auto item = scenesDock->sceneList->item(j);
-						if (item->text() != name) {
-							continue;
-						}
-						scenesDock->sceneList->setCurrentItem(item);
-					}
-				}
-			}
-		}
-		obs_data_release(settings);
-	}
-	obs_frontend_source_list_free(&scenes);
 	if (scenesDock && scenesDock->sceneList->count() > 0) {
 		QListWidgetItem *selectedItem = nullptr;
 		scenesDock->sceneList->blockSignals(true);
@@ -7869,13 +7753,24 @@ bool CanvasDock::SwapTransition(obs_source_t *newTransition)
 	return true;
 }
 
+// Names and dimensions can match scenes in other canvases. In particular,
+// the global save and remove signals are not scoped to the Restream canvas.
+static bool is_canvas_scene(obs_source_t *source, obs_canvas_t *canvas)
+{
+	if (!canvas || !source || !obs_source_is_scene(source)) {
+		return false;
+	}
+	OBSCanvasAutoRelease owner = obs_source_get_canvas(source);
+	return owner == canvas;
+}
+
 void CanvasDock::source_rename(void *data, calldata_t *calldata)
 {
 	const auto d = static_cast<CanvasDock *>(data);
 	const auto prev_name = QString::fromUtf8(calldata_string(calldata, "prev_name"));
 	const auto new_name = QString::fromUtf8(calldata_string(calldata, "new_name"));
 	auto source = (obs_source_t *)calldata_ptr(calldata, "source");
-	if (!source || !obs_source_is_scene(source)) {
+	if (!is_canvas_scene(source, d->canvas)) {
 		return;
 	}
 
@@ -7884,7 +7779,7 @@ void CanvasDock::source_rename(void *data, calldata_t *calldata)
 	for (size_t i = 0; i < scenes.sources.num; i++) {
 		const obs_source_t *src = scenes.sources.array[i];
 		auto ss = obs_source_get_settings(src);
-		auto c = obs_data_get_array(ss, "canvas");
+		auto c = obs_data_get_array(ss, RESTREAM_SCENE_LINKS);
 		obs_data_release(ss);
 		if (!c) {
 			continue;
@@ -7931,12 +7826,7 @@ void CanvasDock::source_remove(void *data, calldata_t *calldata)
 {
 	const auto d = static_cast<CanvasDock *>(data);
 	const auto source = (obs_source_t *)calldata_ptr(calldata, "source");
-	if (!obs_source_is_scene(source)) {
-		return;
-	}
-	const auto canvas = obs_source_get_canvas(source);
-	obs_canvas_release(canvas);
-	if (!canvas || canvas != d->canvas) {
+	if (!is_canvas_scene(source, d->canvas)) {
 		return;
 	}
 	if (obs_weak_source_references_source(d->source, source) || source == obs_scene_get_source(d->scene)) {
@@ -7985,7 +7875,7 @@ void CanvasDock::source_save(void *data, calldata_t *calldata)
 {
 	const auto d = static_cast<CanvasDock *>(data);
 	const auto source = (obs_source_t *)calldata_ptr(calldata, "source");
-	if (!obs_source_is_scene(source)) {
+	if (!is_canvas_scene(source, d->canvas)) {
 		return;
 	}
 	obs_data_t *settings = obs_source_get_settings(source);
@@ -8350,7 +8240,7 @@ void CanvasDock::MainSceneChanged()
 
 	auto ss = obs_source_get_settings(current_scene);
 	obs_source_release(current_scene);
-	auto c = obs_data_get_array(ss, "canvas");
+	auto c = obs_data_get_array(ss, RESTREAM_SCENE_LINKS);
 	obs_data_release(ss);
 	if (!c) {
 		if (linkedButton) {

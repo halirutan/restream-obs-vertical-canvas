@@ -37,6 +37,7 @@
 #define RESTREAM_MAIN_URL "https://restream.io"
 #define RESTREAM_LEARN_MORE_URL "https://support.restream.io/en/articles/11730141-dual-output"
 #define RESTREAM_PLUGIN_BASE_URL "https://vertical-plugin.restream.io"
+inline constexpr char RESTREAM_SCENE_LINKS[] = "restream_vertical_links";
 
 enum class ItemHandle : uint32_t {
 	None = 0,
