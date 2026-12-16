@@ -37,6 +37,7 @@
 #define RESTREAM_MAIN_URL "https://restream.io"
 #define RESTREAM_LEARN_MORE_URL "https://support.restream.io/en/articles/11730141-dual-output"
 #define RESTREAM_PLUGIN_BASE_URL "https://vertical-plugin.restream.io"
+inline constexpr char RESTREAM_SCENE_LINKS[] = "restream_vertical_links";
 
 enum class ItemHandle : uint32_t {
 	None = 0,
@@ -168,15 +169,15 @@ private:
 	QPushButton *streamButton;
 	QPushButton *streamButtonMulti;
 
-	QIcon recordActiveIcon = QIcon(":/verticalcanvas/media/recording.svg");
-	QIcon recordInactiveIcon = QIcon(":/verticalcanvas/media/record.svg");
-	QIcon streamActiveIcon = QIcon(":/verticalcanvas/media/streaming.svg");
-	QIcon streamInactiveIcon = QIcon(":/verticalcanvas/media/stream.svg");
-	QIcon replayActiveIcon = QIcon(":/verticalcanvas/media/backtrack_on.svg");
-	QIcon replayInactiveIcon = QIcon(":/verticalcanvas/media/backtrack_off.svg");
-	QIcon virtualCamActiveIcon = QIcon(":/verticalcanvas/media/virtual_cam_on.svg");
-	QIcon virtualCamInactiveIcon = QIcon(":/verticalcanvas/media/virtual_cam_off.svg");
-	QIcon logoIcon = QIcon(":/verticalcanvas/media/logo2.png");
+	QIcon recordActiveIcon = QIcon(":/restream-vertical/media/recording.svg");
+	QIcon recordInactiveIcon = QIcon(":/restream-vertical/media/record.svg");
+	QIcon streamActiveIcon = QIcon(":/restream-vertical/media/streaming.svg");
+	QIcon streamInactiveIcon = QIcon(":/restream-vertical/media/stream.svg");
+	QIcon replayActiveIcon = QIcon(":/restream-vertical/media/backtrack_on.svg");
+	QIcon replayInactiveIcon = QIcon(":/restream-vertical/media/backtrack_off.svg");
+	QIcon virtualCamActiveIcon = QIcon(":/restream-vertical/media/virtual_cam_on.svg");
+	QIcon virtualCamInactiveIcon = QIcon(":/restream-vertical/media/virtual_cam_off.svg");
+	QIcon logoIcon = QIcon(":/restream-vertical/media/logo2.png");
 
 	QComboBox *scenesCombo = nullptr;
 	QCheckBox *linkedButton = nullptr;
@@ -248,6 +249,7 @@ private:
 	bool stream_stopping = false;
 	uint64_t multitrack_stream_start_ns = 0;
 	bool main_stream_multitrack = false;
+	OBSWeakEncoder multitrack_canvas_encoder;
 
 	QColor GetSelectionColor() const;
 	QColor GetCropColor() const;
@@ -331,7 +333,7 @@ private:
 	void HandleRecordError(int code, QString last_error);
 
 	void CreateScenesRow();
-	void AddScene(QString duplicate = "", bool ask_name = true);
+	void AddScene(obs_source_t *copyFrom = nullptr, bool ask_name = true);
 	void RemoveScene(const QString &sceneName);
 	void SetLinkedScene(obs_source_t *scene, const QString &linkedScene);
 	bool HasScene(QString scene) const;
@@ -417,9 +419,9 @@ private slots:
 	void StartVirtualCam();
 	void StopVirtualCam();
 	void SetRecordAudioEncoders(obs_output_t *output);
-	obs_encoder_t *GetRecordVideoEncoder();
-	obs_encoder_t *GetStreamVideoEncoder();
-	obs_encoder_t *GetStreamAudioEncoder();
+	OBSEncoderAutoRelease GetRecordVideoEncoder();
+	OBSEncoderAutoRelease GetStreamVideoEncoder();
+	OBSEncoderAutoRelease GetStreamAudioEncoder();
 	void ShowNoReplayOutputError();
 	void StartRecord();
 	void StopRecord();

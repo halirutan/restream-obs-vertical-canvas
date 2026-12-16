@@ -49,14 +49,6 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	listwidgetitem->setIcon(QIcon(QString::fromUtf8(":/settings/images/settings/output.svg")));
 	listwidgetitem->setText(QString::fromUtf8(obs_module_text("Recording")));
 
-	// listwidgetitem = new QListWidgetItem(listWidget);
-	// listwidgetitem->setIcon(canvasDock->GetIconFromType(OBS_ICON_TYPE_UNKNOWN));
-	// listwidgetitem->setText(QString::fromUtf8(obs_module_text("Help")));
-
-	// listwidgetitem = new QListWidgetItem(listWidget);
-	// listwidgetitem->setIcon(QIcon(QString::fromUtf8(":/verticalcanvas/media/aitum.png")));
-	// listwidgetitem->setText(QString::fromUtf8(obs_module_text("SupportButton")));
-
 	listWidget->setCurrentRow(0);
 	listWidget->setSpacing(1);
 
@@ -105,10 +97,6 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	auto general_title = new QLabel(QString::fromUtf8(obs_module_text("General")));
 	general_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
 	general_title_layout->addWidget(general_title, 0, Qt::AlignLeft);
-	auto guide_link = new QLabel(QString::fromUtf8("<a href=\"https://l.aitum.tv/vh-general-settings\">") +
-				     QString::fromUtf8(obs_module_text("ViewGuide")) + QString::fromUtf8("</a>"));
-	guide_link->setOpenExternalLinks(true);
-	// general_title_layout->addWidget(guide_link, 0, Qt::AlignRight);
 
 	generalLayout->addRow(general_title_layout);
 
@@ -179,10 +167,6 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	auto backtrack_title = new QLabel(QString::fromUtf8(obs_module_text("Backtrack")));
 	backtrack_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
 	backtrack_title_layout->addWidget(backtrack_title, 0, Qt::AlignLeft);
-	guide_link = new QLabel(QString::fromUtf8("<a href=\"https://l.aitum.tv/vh-backtrack-settings\">") +
-				QString::fromUtf8(obs_module_text("ViewGuide")) + QString::fromUtf8("</a>"));
-	guide_link->setOpenExternalLinks(true);
-	// backtrack_title_layout->addWidget(guide_link, 0, Qt::AlignRight);
 
 	backtrackLayout->addRow(backtrack_title_layout);
 
@@ -220,7 +204,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	backtrackLayout->addRow(QString::fromUtf8(obs_module_text("BacktrackPath")), backtrackPathLayout);
 
 	OBSHotkeyWidget *otherHotkey = nullptr;
-	auto hotkey = GetHotkeyByName("VerticalCanvasDockStartBacktrack");
+	auto hotkey = GetHotkeyByName("RestreamVerticalDockStartBacktrack");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -234,7 +218,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 		hotkeys.push_back(hw);
 	}
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockStopBacktrack");
+	hotkey = GetHotkeyByName("RestreamVerticalDockStopBacktrack");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -251,7 +235,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 		}
 	}
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockSaveBacktrack");
+	hotkey = GetHotkeyByName("RestreamVerticalDockSaveBacktrack");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -306,10 +290,6 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	auto streaming_title = new QLabel(QString::fromUtf8(obs_module_text("Streaming")));
 	streaming_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
 	streaming_title_layout->addWidget(streaming_title, 0, Qt::AlignLeft);
-	guide_link = new QLabel(QString::fromUtf8("<a href=\"https://l.aitum.tv/vh-streaming-settings\">") +
-				QString::fromUtf8(obs_module_text("ViewGuide")) + QString::fromUtf8("</a>"));
-	guide_link->setOpenExternalLinks(true);
-	// streaming_title_layout->addWidget(guide_link, 0, Qt::AlignRight);
 
 	streamingLayout->addRow(streaming_title_layout);
 
@@ -351,7 +331,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	// streamingLayout->addWidget(streamingMatchMain);
 
 	otherHotkey = nullptr;
-	// hotkey = GetHotkeyByName("VerticalCanvasDockStartStreaming");
+	// hotkey = GetHotkeyByName("RestreamVerticalDockStartStreaming");
 	// if (hotkey) {
 	// 	auto id = obs_hotkey_get_id(hotkey);
 	// 	std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -365,7 +345,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	// 	hotkeys.push_back(hw);
 	// }
 
-	// hotkey = GetHotkeyByName("VerticalCanvasDockStopStreaming");
+	// hotkey = GetHotkeyByName("RestreamVerticalDockStopStreaming");
 	// if (hotkey) {
 	// 	auto id = obs_hotkey_get_id(hotkey);
 	// 	std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -552,10 +532,6 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 	auto record_title = new QLabel(QString::fromUtf8(obs_module_text("Recording")));
 	record_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
 	record_title_layout->addWidget(record_title, 0, Qt::AlignLeft);
-	guide_link = new QLabel(QString::fromUtf8("<a href=\"https://l.aitum.tv/vh-recording-settings\">") +
-				QString::fromUtf8(obs_module_text("ViewGuide")) + QString::fromUtf8("</a>"));
-	guide_link->setOpenExternalLinks(true);
-	// record_title_layout->addWidget(guide_link, 0, Qt::AlignRight);
 
 	recordLayout->addRow(record_title_layout);
 
@@ -624,7 +600,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 
 	otherHotkey = nullptr;
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockStartRecording");
+	hotkey = GetHotkeyByName("RestreamVerticalDockStartRecording");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -638,7 +614,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 		hotkeys.push_back(hw);
 	}
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockStopRecording");
+	hotkey = GetHotkeyByName("RestreamVerticalDockStopRecording");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -658,7 +634,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 
 	otherHotkey = nullptr;
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockPause");
+	hotkey = GetHotkeyByName("RestreamVerticalDockPause");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -672,7 +648,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 		hotkeys.push_back(hw);
 	}
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockUnpause");
+	hotkey = GetHotkeyByName("RestreamVerticalDockUnpause");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -690,7 +666,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 		}
 	}
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockChapter");
+	hotkey = GetHotkeyByName("RestreamVerticalDockChapter");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -704,7 +680,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 		hotkeys.push_back(hw);
 	}
 
-	hotkey = GetHotkeyByName("VerticalCanvasDockSplit");
+	hotkey = GetHotkeyByName("RestreamVerticalDockSplit");
 	if (hotkey) {
 		auto id = obs_hotkey_get_id(hotkey);
 		std::vector<obs_key_combination_t> combos = GetCombosForHotkey(id);
@@ -884,6 +860,7 @@ OBSBasicSettings::OBSBasicSettings(CanvasDock *canvas_dock, QMainWindow *parent)
 			.arg(RESTREAM_MAIN_URL)
 			.arg(palette().color(QPalette::WindowText).name()));
 	versionText->setOpenExternalLinks(true);
+	versionText->setToolTip(QString::fromUtf8(obs_module_text("UpstreamCredit")));
 	
 	versionLayout->addWidget(versionText);
 	versionLayout->addStretch();
@@ -1283,7 +1260,7 @@ void OBSBasicSettings::SaveSettings()
 				StreamServer so;
 				so.stream_server = ss;
 				so.stream_key = sk;
-				std::string service_name = "vertical_canvas_stream_service_";
+				std::string service_name = "restream_vertical_stream_service_";
 				service_name += std::to_string(idx);
 				bool whip = strstr(so.stream_server.c_str(), "whip") != nullptr;
 				so.service = obs_service_create(whip ? "whip_custom" : "rtmp_custom", service_name.c_str(), nullptr,
@@ -1342,7 +1319,7 @@ void OBSBasicSettings::SaveSettings()
 				obs_output_set_video_encoder(it->output, nullptr);
 			}
 		}
-		if (enc && strcmp(obs_encoder_get_name(enc), "vertical_canvas_video_encoder") == 0) {
+		if (enc && strcmp(obs_encoder_get_name(enc), "restream_vertical_video_encoder") == 0) {
 			obs_encoder_release(enc);
 		}
 	}
@@ -1382,7 +1359,7 @@ void OBSBasicSettings::SaveSettings()
 				obs_output_set_video_encoder(canvasDock->recordOutput, nullptr);
 			if (canvasDock->replayOutput)
 				obs_output_set_video_encoder(canvasDock->replayOutput, nullptr);
-			if (enc && strcmp(obs_encoder_get_name(enc), "vertical_canvas_record_video_encoder") == 0) {
+			if (enc && strcmp(obs_encoder_get_name(enc), "restream_vertical_record_video_encoder") == 0) {
 				obs_encoder_release(enc);
 			}
 		}

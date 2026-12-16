@@ -13,9 +13,7 @@ endif()
 
 make_directory("$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/temp")
 
-# Without a component plist the Installer refuses to "downgrade": it silently skips the plugin when the bundle
-# already on disk reports a higher version (an older build of ours, or the Aitum plugin with its own numbering).
-# Always replace whatever is installed at that path, regardless of its version or bundle identifier.
+# Allow version rollbacks only for the Restream bundle at its own path.
 file(WRITE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/temp/components.plist"
 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
@@ -27,7 +25,7 @@ file(WRITE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/temp/components.plist"
     <key>BundleIsVersionChecked</key>
     <false/>
     <key>BundleHasStrictIdentifier</key>
-    <false/>
+    <true/>
     <key>BundleIsRelocatable</key>
     <false/>
     <key>BundleOverwriteAction</key>

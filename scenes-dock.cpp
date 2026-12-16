@@ -37,6 +37,33 @@ void CanvasScenesDock::ShowScenesContextMenu(QListWidgetItem *widget_item)
 	a->setCheckable(true);
 	a->setChecked(IsGridMode());
 	menu.addAction(QString::fromUtf8(obs_frontend_get_locale_string("Add")), [this] { canvasDock->AddScene(); });
+	auto copyMenu = menu.addMenu(QString::fromUtf8(obs_module_text("CopyFromCanvas")));
+	obs_frontend_canvas_list canvases = {};
+	obs_frontend_get_canvases(&canvases);
+	for (size_t i = 0; i < canvases.canvases.num; ++i) {
+		auto other = canvases.canvases.array[i];
+		if (other == canvasDock->canvas || obs_canvas_removed(other) || !(obs_canvas_get_flags(other) & SCENE_REF)) {
+			continue;
+		}
+		auto scenes = copyMenu->addMenu(QString::fromUtf8(obs_canvas_get_name(other)));
+		obs_canvas_enum_scenes(
+			other,
+			[](void *param, obs_source_t *source) {
+				auto action = static_cast<QMenu *>(param)->addAction(QString::fromUtf8(obs_source_get_name(source)));
+				action->setData(QString::fromUtf8(obs_source_get_uuid(source)));
+				return true;
+			},
+			scenes);
+		scenes->setEnabled(!scenes->isEmpty());
+	}
+	obs_frontend_canvas_list_free(&canvases);
+	copyMenu->setEnabled(!copyMenu->isEmpty());
+	connect(copyMenu, &QMenu::triggered, this, [this](QAction *action) {
+		OBSSourceAutoRelease source = obs_get_source_by_uuid(action->data().toString().toUtf8().constData());
+		if (source && obs_source_is_scene(source)) {
+			canvasDock->AddScene(source);
+		}
+	});
 	if (!widget_item) {
 		menu.exec(QCursor::pos());
 		return;
@@ -47,7 +74,10 @@ void CanvasScenesDock::ShowScenesContextMenu(QListWidgetItem *widget_item)
 		if (!item) {
 			return;
 		}
-		canvasDock->AddScene(item->text());
+		OBSSourceAutoRelease source = obs_canvas_get_source_by_name(canvasDock->canvas, item->text().toUtf8().constData());
+		if (source) {
+			canvasDock->AddScene(source);
+		}
 	});
 	menu.addAction(QString::fromUtf8(obs_frontend_get_locale_string("Remove")), [this] {
 		auto item = sceneList->currentItem();
@@ -190,7 +220,7 @@ void CanvasScenesDock::ShowScenesContextMenu(QListWidgetItem *widget_item)
 			checkableAction->setDefaultWidget(checkBox);
 			linkedScenesMenu->addAction(checkableAction);
 
-			auto c = obs_data_get_array(settings, "canvas");
+			auto c = obs_data_get_array(settings, RESTREAM_SCENE_LINKS);
 			if (c) {
 				const auto count = obs_data_array_count(c);
 

@@ -1,0 +1,27 @@
+name: Build Linux plugin for OBS Flatpak
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flatpak:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OBS and the matching SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive --no-related flathub com.obsproject.Studio
+          flatpak install --user --noninteractive --no-related flathub "$(flatpak info --show-sdk com.obsproject.Studio)"
+          flatpak info com.obsproject.Studio
+      - name: Build and package
+        run: ./build-aux/build-flatpak
+      - uses: actions/upload-artifact@v4
+        with:
+          name: restream-vertical-flatpak-x86_64
+          path: build/flatpak/restream-vertical-flatpak-*.tar.gz
+          if-no-files-found: error
